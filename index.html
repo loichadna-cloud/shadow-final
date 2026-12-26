@@ -26,13 +26,11 @@ input:checked[type=checkbox]{background:#8b5cf6}input:checked[type=checkbox]:aft
 <h1>Một client.<br>Hai phiên bản.</h1><p>Fabric cho Minecraft 1.21.11 và 26.2. Đăng nhập để tải file.</p>
 <h2>Tải xuống</h2><div id="files"></div>
 <div id="admin" class="box stack" hidden><b>Up bản mới (owner)</b><select id="mc"><option>1.21.11</option><option>26.2</option></select><input id="file" type="file" accept=".jar"><textarea id="note" placeholder="Nội dung cập nhật"></textarea><button class="p" id="up">Up file và gửi thông báo</button></div>
-<h2>Module</h2><input id="q" placeholder="Tìm module" style="width:100%"><div class="tabs" id="tabs"></div><div class="box" id="mods"></div>
-<h2>Cài đặt</h2><div class="box" id="sets"></div><small>Module và cài đặt chỉ là giả lập trên web, không thay đổi game.</small>
+<h2>Cài đặt</h2><div class="box" id="sets"></div><small>Cài đặt chỉ là giả lập trên web, không thay đổi game.</small>
 </main>
 <dialog id="menu"><div class="stack"><b id="who">Chưa đăng nhập</b><button class="p" id="login">Đăng nhập / Tạo tài khoản</button><button id="godl">Tải xuống</button><button id="perm">Bật thông báo trên máy</button><button id="out" hidden>Đăng xuất</button><button data-x>Đóng</button></div></dialog>
 <dialog id="auth"><div class="stack"><b>Đăng nhập</b><button id="gg">Tiếp tục với Google</button><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Mật khẩu (từ 6 ký tự)"><button class="p" id="in">Đăng nhập</button><button id="reg">Tạo tài khoản</button><button data-x>Đóng</button></div></dialog>
 <dialog id="news"><div class="stack"><b>Cập nhật</b><div id="feed"></div><button data-x>Đóng</button></div></dialog>
-<dialog id="mod"><div id="mbody"></div><div class="stack"><button data-x>Xong</button></div></dialog>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -43,9 +41,6 @@ let state={};try{state=JSON.parse(localStorage.sc||'{}')}catch{}
 const save=()=>{try{localStorage.sc=JSON.stringify(state)}catch{}};
 let tm;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tm);tm=setTimeout(()=>t.style.display='none',4000)};
 
-const M={"Tấn công":"Aura AutoCrystal Criticals MaceKiller AutoWeb BowAimbot AutoBasePlace HoleFiller Trap","Di chuyển":"Sprint GuiMove MoveFix NoPush WindHop ElytraRecast Flight Speed Step NoFall Scaffold","Hiển thị":"PlayerEsp StorageEsp ItemEsp HoleEsp Tracers NameTags Search FullBright FreeLook ViewModel","Người chơi":"AutoFish AutoMend AutoRespawn SpeedMine NoDelay","Vật phẩm":"AutoArmor AutoTool ChestStealer InventoryManager ElytraSwap","Thế giới":"FreeCam Zoom Nuker AutoBuild AutoSign PearlChaser","Khác":"AutoEat AutoSoup AutoLeave NameProtect Notifier AutoGapple Surround Offhand"};
-// Mỗi thiết lập: [tên, mặc định, tùy chọn]. boolean = công tắc, số = thanh kéo [min,max,bước]
-const special={Aura:[["Tầm đánh",4,[1,6,.1]],["Cách thức","Đơn",["Đơn","Nhiều"]],["Người chơi",true],["Quái vật",true],["Động vật",false]],AutoCrystal:[["Tầm đặt",4.5,[1,6,.1]],["Độ trễ (tick)",2,[0,20,1]]],Flight:[["Tốc độ",1,[.1,5,.1]]],Zoom:[["Độ phóng",4,[2,10,1]]]};
 const general=[["Phím mở GUI","Right Shift",["Right Shift","Insert","K"]],["Màu chủ đạo","#8b5cf6",["#8b5cf6","#06b6d4","#ec4899"]],["Hiện HUD",true],["Âm thanh bật/tắt",true],["Cỡ GUI",100,[75,150,5]]];
 function field(key,[name,def,opt],after){
   let i;const v=state[key]??def,out=el('small');
@@ -56,16 +51,6 @@ function field(key,[name,def,opt],after){
   i.oninput=()=>{state[key]=i.type=='checkbox'?i.checked:i.type=='range'?+i.value:i.value;if(i.type=='range')out.textContent=i.value;save();after&&after()};
   return el('div',{className:'row'},el('span',{},name,out),i);
 }
-let cat='Tất cả';
-function drawMods(){
-  const q=$('#q').value.toLowerCase();
-  $('#tabs').replaceChildren(...['Tất cả','Đang bật',...Object.keys(M)].map(c=>el('button',{textContent:c,className:c==cat?'p':'',onclick:()=>{cat=c;drawMods()}})));
-  const list=Object.entries(M).flatMap(([c,s])=>s.split(' ').map(n=>[n,c])).filter(([n,c])=>n.toLowerCase().includes(q)&&(cat=='Tất cả'||cat==c||cat=='Đang bật'&&state[n]));
-  $('#mods').replaceChildren(...list.map(([n,c])=>{const r=field(n,[n,false],()=>cat=='Đang bật'&&drawMods());
-    r.insertBefore(el('button',{textContent:'⚙',ariaLabel:'Chỉnh '+n,onclick:()=>{const s=special[n]||[["Độ trễ (tick)",2,[0,20,1]],["Chỉ khi cầm vũ khí",false]];$('#mbody').replaceChildren(el('h3',{textContent:n}),...s.map(x=>field(n+'.'+x[0],x)),field(n+'.key',["Phím tắt","Không",["Không","R","V","G","X"]]));$('#mod').showModal()}}),r.lastChild);return r}));
-  if(!list.length)$('#mods').textContent='Không có module nào ở mục này.';
-}
-$('#q').oninput=drawMods;drawMods();
 const accent=()=>{const c=state['g.Màu chủ đạo']||'#8b5cf6';let s=$('#ac')||document.head.appendChild(el('style',{id:'ac'}));s.textContent=`.p,#toast,input:checked[type=checkbox]{background:${c};border-color:${c}}`};
 $('#sets').replaceChildren(...general.map(x=>field('g.'+x[0],x,accent)));accent();
 
