@@ -1,0 +1,126 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadow Client</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:'Be Vietnam Pro',sans-serif;background:#07060d;color:#eeeaff;line-height:1.5}
+body:before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(40% 30% at 25% 25%,#7c3aed66,transparent),radial-gradient(35% 25% at 75% 35%,#06b6d444,transparent),radial-gradient(35% 25% at 60% 15%,#ec489944,transparent);animation:a 14s ease-in-out infinite alternate}
+@keyframes a{to{transform:translate(6%,4%) rotate(8deg)}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}
+header{position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#07060dcc;backdrop-filter:blur(12px);z-index:5}
+header b{font-size:20px;margin-right:auto}main{max-width:720px;margin:auto;padding:16px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ffffff22;border-radius:10px;background:#15121f;padding:9px 14px;max-width:100%}
+button{cursor:pointer}.p{background:#8b5cf6;border-color:#8b5cf6;font-weight:600}
+h1{font-size:clamp(34px,9vw,56px);line-height:1.1}h2{margin:36px 0 12px}
+video{display:block;width:100%;mix-blend-mode:screen}
+.box{background:#0f0d18dd;border:1px solid #ffffff18;border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff12}.row:last-child{border:0}
+.row>span:first-child{min-width:0;overflow-wrap:anywhere}small{display:block;color:#a7a0c0}
+input[type=checkbox]{appearance:none;width:46px;height:26px;border-radius:20px;padding:0;position:relative;flex:none}
+input[type=checkbox]:after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.15s}
+input:checked[type=checkbox]{background:#8b5cf6}input:checked[type=checkbox]:after{left:23px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:8px 0}.tabs button{white-space:nowrap}
+.stack>*{width:100%;margin-top:8px}dialog{background:#0f0d18;color:inherit;border:1px solid #ffffff22;border-radius:16px;width:min(92vw,380px);padding:18px}dialog::backdrop{background:#000a}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;background:#8b5cf6;padding:12px;border-radius:12px;display:none;z-index:9}
+</style></head><body>
+<header><b>Shadow Client</b><button id="bell" aria-label="Thông báo">🔔 <span id="count"></span></button><button id="burger" aria-label="Menu">☰</button></header>
+<main>
+<video src="logo.mp4" autoplay muted loop playsinline></video>
+<h1>Một client.<br>Hai phiên bản.</h1><p>Fabric cho Minecraft 1.21.11 và 26.2. Đăng nhập để tải file.</p>
+<h2>Tải xuống</h2><div id="files"></div>
+<div id="admin" class="box stack" hidden><b>Up bản mới (owner)</b><select id="mc"><option>1.21.11</option><option>26.2</option></select><input id="file" type="file" accept=".jar"><textarea id="note" placeholder="Nội dung cập nhật"></textarea><button class="p" id="up">Up file và gửi thông báo</button></div>
+<h2>Module</h2><input id="q" placeholder="Tìm module" style="width:100%"><div class="tabs" id="tabs"></div><div class="box" id="mods"></div>
+<h2>Cài đặt</h2><div class="box" id="sets"></div><small>Module và cài đặt chỉ là giả lập trên web, không thay đổi game.</small>
+</main>
+<dialog id="menu"><div class="stack"><b id="who">Chưa đăng nhập</b><button class="p" id="login">Đăng nhập / Tạo tài khoản</button><button id="godl">Tải xuống</button><button id="perm">Bật thông báo trên máy</button><button id="out" hidden>Đăng xuất</button><button data-x>Đóng</button></div></dialog>
+<dialog id="auth"><div class="stack"><b>Đăng nhập</b><button id="gg">Tiếp tục với Google</button><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Mật khẩu (từ 6 ký tự)"><button class="p" id="in">Đăng nhập</button><button id="reg">Tạo tài khoản</button><button data-x>Đóng</button></div></dialog>
+<dialog id="news"><div class="stack"><b>Cập nhật</b><div id="feed"></div><button data-x>Đóng</button></div></dialog>
+<dialog id="mod"><div id="mbody"></div><div class="stack"><button data-x>Xong</button></div></dialog>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+let state={};try{state=JSON.parse(localStorage.sc||'{}')}catch{}
+const save=()=>{try{localStorage.sc=JSON.stringify(state)}catch{}};
+let tm;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tm);tm=setTimeout(()=>t.style.display='none',4000)};
+
+const M={"Tấn công":"Aura AutoCrystal Criticals MaceKiller AutoWeb BowAimbot AutoBasePlace HoleFiller Trap","Di chuyển":"Sprint GuiMove MoveFix NoPush WindHop ElytraRecast Flight Speed Step NoFall Scaffold","Hiển thị":"PlayerEsp StorageEsp ItemEsp HoleEsp Tracers NameTags Search FullBright FreeLook ViewModel","Người chơi":"AutoFish AutoMend AutoRespawn SpeedMine NoDelay","Vật phẩm":"AutoArmor AutoTool ChestStealer InventoryManager ElytraSwap","Thế giới":"FreeCam Zoom Nuker AutoBuild AutoSign PearlChaser","Khác":"AutoEat AutoSoup AutoLeave NameProtect Notifier AutoGapple Surround Offhand"};
+// Mỗi thiết lập: [tên, mặc định, tùy chọn]. boolean = công tắc, số = thanh kéo [min,max,bước]
+const special={Aura:[["Tầm đánh",4,[1,6,.1]],["Cách thức","Đơn",["Đơn","Nhiều"]],["Người chơi",true],["Quái vật",true],["Động vật",false]],AutoCrystal:[["Tầm đặt",4.5,[1,6,.1]],["Độ trễ (tick)",2,[0,20,1]]],Flight:[["Tốc độ",1,[.1,5,.1]]],Zoom:[["Độ phóng",4,[2,10,1]]]};
+const general=[["Phím mở GUI","Right Shift",["Right Shift","Insert","K"]],["Màu chủ đạo","#8b5cf6",["#8b5cf6","#06b6d4","#ec4899"]],["Hiện HUD",true],["Âm thanh bật/tắt",true],["Cỡ GUI",100,[75,150,5]]];
+function field(key,[name,def,opt],after){
+  let i;const v=state[key]??def,out=el('small');
+  if(typeof def=='boolean')i=el('input',{type:'checkbox',checked:v});
+  else if(typeof def=='number'){i=el('input',{type:'range',min:opt[0],max:opt[1],step:opt[2],value:v});out.textContent=v}
+  else{i=el('select',{},...opt.map(o=>el('option',{textContent:o})));i.value=v}
+  i.setAttribute('aria-label',name);
+  i.oninput=()=>{state[key]=i.type=='checkbox'?i.checked:i.type=='range'?+i.value:i.value;if(i.type=='range')out.textContent=i.value;save();after&&after()};
+  return el('div',{className:'row'},el('span',{},name,out),i);
+}
+let cat='Tất cả';
+function drawMods(){
+  const q=$('#q').value.toLowerCase();
+  $('#tabs').replaceChildren(...['Tất cả','Đang bật',...Object.keys(M)].map(c=>el('button',{textContent:c,className:c==cat?'p':'',onclick:()=>{cat=c;drawMods()}})));
+  const list=Object.entries(M).flatMap(([c,s])=>s.split(' ').map(n=>[n,c])).filter(([n,c])=>n.toLowerCase().includes(q)&&(cat=='Tất cả'||cat==c||cat=='Đang bật'&&state[n]));
+  $('#mods').replaceChildren(...list.map(([n,c])=>{const r=field(n,[n,false],()=>cat=='Đang bật'&&drawMods());
+    r.insertBefore(el('button',{textContent:'⚙',ariaLabel:'Chỉnh '+n,onclick:()=>{const s=special[n]||[["Độ trễ (tick)",2,[0,20,1]],["Chỉ khi cầm vũ khí",false]];$('#mbody').replaceChildren(el('h3',{textContent:n}),...s.map(x=>field(n+'.'+x[0],x)),field(n+'.key',["Phím tắt","Không",["Không","R","V","G","X"]]));$('#mod').showModal()}}),r.lastChild);return r}));
+  if(!list.length)$('#mods').textContent='Không có module nào ở mục này.';
+}
+$('#q').oninput=drawMods;drawMods();
+const accent=()=>{const c=state['g.Màu chủ đạo']||'#8b5cf6';let s=$('#ac')||document.head.appendChild(el('style',{id:'ac'}));s.textContent=`.p,#toast,input:checked[type=checkbox]{background:${c};border-color:${c}}`};
+$('#sets').replaceChildren(...general.map(x=>field('g.'+x[0],x,accent)));accent();
+
+const db=SUPABASE_URL&&window.supabase?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+let user=null,owner=false,rel=[];
+const need=()=>db||(toast('Chưa cấu hình Supabase trong config.js'),false);
+function drawFiles(){
+  $('#files').replaceChildren(...['1.21.11','26.2'].map(v=>{
+    const list=rel.filter(r=>r.mc==v),box=el('div',{className:'box'},el('h3',{textContent:'Minecraft '+v}));
+    if(!list.length)box.append(el('small',{textContent:'Chưa có file.'}));
+    list.forEach((r,i)=>{const row=el('div',{className:'row'},el('span',{},r.name,el('small',{textContent:`${(r.size/1048576).toFixed(1)} MB, ${new Date(r.created_at).toLocaleDateString('vi')}${i?'':', mới nhất'}`})),el('button',{className:'p',textContent:'Tải',onclick:()=>download(r)}));
+      if(owner)row.append(el('button',{textContent:'Xóa',onclick:e=>{const b=e.target;if(b.textContent=='Xóa'){b.textContent='Chắc chưa?';return}remove(r)}}));box.append(row)});
+    return box}));
+  $('#feed').replaceChildren(...rel.map(r=>el('div',{className:'row'},el('span',{},`${r.name} (${r.mc})`,el('small',{textContent:r.note||'Bản cập nhật mới'})))));
+  const n=rel.filter(r=>r.id>(state.seen||0)).length;$('#count').textContent=n||'';
+}
+async function load(){if(!db)return;const{data,error}=await db.from('releases').select().order('id',{ascending:false});if(error)return toast(error.message);rel=data;drawFiles()}
+async function download(r){
+  if(!need())return;if(!user)return $('#auth').showModal();
+  const{data,error}=await db.storage.from('jars').createSignedUrl(r.path,60,{download:r.name});
+  if(error)return toast(error.message);location.href=data.signedUrl;
+}
+async function remove(r){const{error}=await db.from('releases').delete().eq('id',r.id);if(error)return toast(error.message);await db.storage.from('jars').remove([r.path]);load()}
+$('#up').onclick=async e=>{
+  const f=$('#file').files[0],mc=$('#mc').value;if(!f||!f.name.endsWith('.jar'))return toast('Chọn 1 file .jar');
+  e.target.disabled=true;toast('Đang up...');
+  const path=`${mc}/${Date.now()}-${f.name.replace(/[^\w.-]/g,'_')}`;
+  let{error}=await db.storage.from('jars').upload(path,f);
+  if(!error){({error}=await db.from('releases').insert({mc,path,name:f.name,size:f.size,note:$('#note').value}));if(error)await db.storage.from('jars').remove([path])}
+  e.target.disabled=false;toast(error?error.message:'Đã up và gửi thông báo');if(!error){$('#file').value=$('#note').value='';load()}
+};
+async function session(s){
+  user=s?.user||null;owner=false;
+  if(user){const{data}=await db.rpc('is_owner');owner=!!data;$('#auth').close()}
+  $('#who').textContent=user?user.email+(owner?' (owner)':''):'Chưa đăng nhập';
+  $('#login').hidden=!!user;$('#out').hidden=!user;$('#admin').hidden=!owner;drawFiles();
+}
+$('#burger').onclick=()=>$('#menu').showModal();
+$('#bell').onclick=()=>{$('#news').showModal();state.seen=rel[0]?.id||0;save();$('#count').textContent=''};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#login').onclick=()=>{$('#menu').close();$('#auth').showModal()};
+$('#godl').onclick=()=>{$('#menu').close();$('#files').scrollIntoView({behavior:'smooth'})};
+$('#out').onclick=async()=>{await db.auth.signOut();$('#menu').close()};
+$('#gg').onclick=async()=>{if(!need())return;const{error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)};
+const creds=()=>({email:$('#em').value.trim(),password:$('#pw').value});
+$('#in').onclick=async()=>{if(!need())return;const{error}=await db.auth.signInWithPassword(creds());if(error){$('#auth').close();toast(error.message)}};
+$('#reg').onclick=async()=>{if(!need())return;const{data,error}=await db.auth.signUp(creds());$('#auth').close();toast(error?error.message:data.session?'Đã tạo tài khoản':'Mở email để xác nhận tài khoản')};
+const sw=navigator.serviceWorker;sw?.register('sw.js').catch(()=>{});
+$('#perm').onclick=async()=>{const p=window.Notification?await Notification.requestPermission():'';toast(p=='granted'?'Đã bật thông báo':'Trình duyệt không cho phép thông báo')};
+drawFiles();
+if(db){
+  load();db.auth.onAuthStateChange((_,s)=>setTimeout(()=>session(s),0));
+  db.channel('r').on('postgres_changes',{event:'INSERT',schema:'public',table:'releases'},async({new:r})=>{
+    await load();const m=`${r.name} cho ${r.mc}: ${r.note||'bản mới'}`;toast('Cập nhật: '+m);
+    if(window.Notification&&Notification.permission=='granted')(await sw.ready).showNotification('Shadow Client có bản mới',{body:m});
+  }).subscribe();
+}
+</script></body></html>
